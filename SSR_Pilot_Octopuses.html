@@ -77,6 +77,9 @@ svg.qs{flex:none}
 .w.mined{background:#f3e3b0;box-shadow:inset 0 -3px 0 var(--gold)}
 .cover{position:absolute;inset:0;background:#c9ced8;border-radius:0 0 12px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--navy)}
 .cover .ct{font-family:'Quicksand';font-weight:700;font-size:30px}
+.cover.peeking{background:transparent;pointer-events:none}
+.cover.peeking .ct{display:none}
+.cover.peeking #peekBtn{pointer-events:auto;position:absolute;right:0;bottom:-58px;background:var(--coral);border-color:var(--coral);color:#fff}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .tab{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-weight:700;font-size:15px;cursor:pointer;color:var(--navy)}
 .tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
@@ -225,7 +228,7 @@ svg.qs{flex:none}
     <div><div class="site"><span>DEEP BLUE FIELD NOTES · Petra Lind · March 4, 2025</span><span class="url">deepbluefieldnotes.example.com/octopus</span></div>
       <div class="chunkbox" id="chunkBox"><h3 id="chunkHead"></h3><div class="chunktext" id="chunkText"></div>
         <div class="cover" id="cover" hidden><div class="ct">Source covered</div>
-          <button class="btn alt peek" id="peekBtn">Hold to peek</button></div></div></div>
+          <button class="btn alt peek" id="peekBtn">Peek</button></div></div></div>
     <div class="side" id="side"></div>
   </div></section>
 
@@ -375,7 +378,7 @@ function renderDig(){
     const gap = i===0?"":(isSel(i)&&isSel(i-1)?'<span class="w sel"> </span>':(mined.has(i)&&mined.has(i-1)&&!isSel(i)&&!isSel(i-1)?'<span class="w mined"> </span>':" "));
     return gap+`<span class="${cls}" data-i="${i}">${esc(w)}</span>`;}).join("");
   const saying = cur && cur.phase==="say" && cur.chunk===S.chunk;
-  $("cover").hidden=!saying;
+  $("cover").hidden=!saying; if(!saying) peekOff();
   renderSide();
 }
 function selCount(){const c=S.cur; return c&&c.from!==null?c.to-c.from+1:0;}
@@ -500,9 +503,11 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{ if(e.target.id==="tLock"){ S.lock=e.target.checked; save(); if(S.step==="dig") renderSide(); } });
 /* peek: press and hold */
-function peekOn(e){ e.preventDefault(); if(!S.cur||S.cur.phase!=="say") return; $("cover").style.opacity="0"; S.cur.peeks=(S.cur.peeks||0)+1; save(); renderTutor(); }
-function peekOff(){ $("cover").style.opacity="1"; }
-const pb=$("peekBtn"); pb.addEventListener("pointerdown",peekOn); ["pointerup","pointerleave","pointercancel"].forEach(ev=>pb.addEventListener(ev,peekOff));
+/* peek: one click to peek, one click to cover again (auto-covers after 8 seconds). Works in cobrowsers, where press-and-hold doesn't. */
+let peekTimer=null;
+function peekOff(){ clearTimeout(peekTimer); $("cover").classList.remove("peeking"); $("peekBtn").textContent="Peek"; }
+function peekOn(){ if(!S.cur||S.cur.phase!=="say") return; $("cover").classList.add("peeking"); $("peekBtn").textContent="Cover it again"; S.cur.peeks=(S.cur.peeks||0)+1; save(); renderTutor(); clearTimeout(peekTimer); peekTimer=setTimeout(peekOff,8000); }
+$("peekBtn").addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); $("cover").classList.contains("peeking")?peekOff():peekOn(); });
 /* tutor keys (Option/Alt + key, by physical key code) */
 document.addEventListener("keydown",e=>{
   if(!e.altKey&&!e.ctrlKey&&!e.metaKey){ const a=document.activeElement, typing=a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT");
